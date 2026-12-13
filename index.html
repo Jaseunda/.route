@@ -27,6 +27,9 @@
   <div class="box">
     <div class="spinner" id="spinner"></div>
     <p id="msg">Redirecting…</p>
+    <p id="manual" style="display:none;margin-top:14px;font-size:13px">
+      Not opening? <a id="manual-link" href="#">Tap here</a>
+    </p>
   </div>
 
   <script src="./config.js"></script>
@@ -36,6 +39,14 @@
       var url = map[""];
 
       if (url && /^https?:\/\//i.test(url) && url.indexOf("example.com") === -1) {
+        // Belt and braces: a fallback link in case the app blocks the jump.
+        var link = document.getElementById("manual-link");
+        link.href = url;
+        setTimeout(function () {
+          var m = document.getElementById("manual");
+          if (m) m.style.display = "block";
+        }, 1200);
+
         window.location.replace(url);
         return;
       }
