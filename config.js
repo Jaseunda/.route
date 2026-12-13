@@ -20,7 +20,7 @@
  */
 window.REDIRECTS = {
   // The main link — visiting the base URL redirects here.
-  "": "https://example.com/put-your-long-url-here",
+  "": "https://notapublicfigureanymore.com",
 
   // Extra short links (optional, add as many as you want).
   // "instagram": "https://instagram.com/yourname",
