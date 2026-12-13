@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Redirecting…</title>
+  <style>
+    :root { color-scheme: dark light; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center;
+      font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      background: #0b0d10; color: #e6e8eb;
+    }
+    .box { text-align: center; padding: 24px; max-width: 420px; }
+    .spinner {
+      width: 22px; height: 22px; margin: 0 auto 18px;
+      border: 2px solid #2a2f36; border-top-color: #e6e8eb; border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    code { background: #171b21; border-radius: 4px; padding: 1px 5px; }
+    p { margin: 0; color: #9aa4b1; }
+    h1 { font-size: 18px; margin: 0 0 8px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="spinner" id="spinner"></div>
+    <h1 id="title" style="display:none">Link not found</h1>
+    <p id="msg">Redirecting…</p>
+  </div>
+
+  <script>
+    (function () {
+      var segs = location.pathname.split("/").filter(Boolean).map(function (s) {
+        try { return decodeURIComponent(s); } catch (e) { return s; }
+      });
+      var code = (segs.length ? segs[segs.length - 1] : "").toLowerCase();
+
+      // config.js sits at the site root. Depending on the URL we may need
+      // a couple of guesses to find it, so try them in order.
+      var candidates = ["config.js"];
+      if (segs.length) candidates.push("/" + segs[0] + "/config.js");
+      candidates.push("/config.js");
+
+      function lookup(map) {
+        if (!map) return null;
+        if (Object.prototype.hasOwnProperty.call(map, code)) return map[code];
+        for (var k in map) {
+          if (String(k).toLowerCase() === code) return map[k];
+        }
+        return null;
+      }
+
+      function finish() {
+        var url = lookup(window.REDIRECTS);
+        if (url && /^https?:\/\//i.test(url) && url.indexOf("example.com") === -1) {
+          window.location.replace(url);
+          return;
+        }
+        document.getElementById("spinner").style.display = "none";
+        document.getElementById("title").style.display = "block";
+        document.getElementById("msg").innerHTML =
+          "No short link called <code>" + code.replace(/[<>&]/g, "") + "</code>.<br>" +
+          "<small>Add it to <code>config.js</code> in the repo.</small>";
+      }
+
+      (function load(i) {
+        if (i >= candidates.length) { finish(); return; }
+        var s = document.createElement("script");
+        s.src = candidates[i];
+        s.onload = finish;
+        s.onerror = function () { load(i + 1); };
+        document.head.appendChild(s);
+      })(0);
+    })();
+  </script>
+</body>
+</html>
