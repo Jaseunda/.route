@@ -12,7 +12,7 @@
       font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
       background: #0b0d10; color: #e6e8eb;
     }
-    .box { text-align: center; padding: 24px; max-width: 420px; }
+    .box { text-align: center; padding: 24px; max-width: 440px; }
     .spinner {
       width: 22px; height: 22px; margin: 0 auto 18px;
       border: 2px solid #2a2f36; border-top-color: #e6e8eb; border-radius: 50%;
@@ -29,6 +29,9 @@
     <div class="spinner" id="spinner"></div>
     <h1 id="title" style="display:none">Link not found</h1>
     <p id="msg">Redirecting…</p>
+    <p id="manual" style="display:none;margin-top:14px;font-size:13px">
+      Not opening? <a id="manual-link" href="#">Tap here</a>
+    </p>
   </div>
 
   <script>
@@ -38,11 +41,12 @@
       });
       var code = (segs.length ? segs[segs.length - 1] : "").toLowerCase();
 
-      // config.js sits at the site root. Depending on the URL we may need
-      // a couple of guesses to find it, so try them in order.
-      var candidates = ["config.js"];
-      if (segs.length) candidates.push("/" + segs[0] + "/config.js");
-      candidates.push("/config.js");
+      // config.js lives at the site root. A couple of guesses find it whether
+      // this is a project page (/route/x) or a user page (/x).
+      var stamp = "?t=" + Date.now();
+      var candidates = ["config.js" + stamp];
+      if (segs.length) candidates.push("/" + segs[0] + "/config.js" + stamp);
+      candidates.push("/config.js" + stamp);
 
       function lookup(map) {
         if (!map) return null;
@@ -55,10 +59,19 @@
 
       function finish() {
         var url = lookup(window.REDIRECTS);
+
         if (url && /^https?:\/\//i.test(url) && url.indexOf("example.com") === -1) {
+          var link = document.getElementById("manual-link");
+          if (link) link.href = url;
+          setTimeout(function () {
+            var m = document.getElementById("manual");
+            if (m) m.style.display = "block";
+          }, 1200);
+
           window.location.replace(url);
           return;
         }
+
         document.getElementById("spinner").style.display = "none";
         document.getElementById("title").style.display = "block";
         document.getElementById("msg").innerHTML =

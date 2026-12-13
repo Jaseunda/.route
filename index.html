@@ -32,29 +32,36 @@
     </p>
   </div>
 
-  <script src="./config.js"></script>
   <script>
     (function () {
-      var map = window.REDIRECTS || {};
-      var url = map[""];
+      function go() {
+        var map = window.REDIRECTS || {};
+        var url = map[""];
 
-      if (url && /^https?:\/\//i.test(url) && url.indexOf("example.com") === -1) {
-        // Belt and braces: a fallback link in case the app blocks the jump.
-        var link = document.getElementById("manual-link");
-        link.href = url;
-        setTimeout(function () {
-          var m = document.getElementById("manual");
-          if (m) m.style.display = "block";
-        }, 1200);
+        if (url && /^https?:\/\//i.test(url) && url.indexOf("example.com") === -1) {
+          // Fallback link, for apps that block automatic navigation.
+          var link = document.getElementById("manual-link");
+          if (link) link.href = url;
+          setTimeout(function () {
+            var m = document.getElementById("manual");
+            if (m) m.style.display = "block";
+          }, 1200);
 
-        window.location.replace(url);
-        return;
+          window.location.replace(url);
+          return;
+        }
+
+        document.getElementById("spinner").style.display = "none";
+        document.getElementById("msg").innerHTML =
+          "No link set yet.<br><small>Edit <code>config.js</code> and put your URL under <code>\"\"</code>.</small>";
       }
 
-      // Not configured yet — show a short setup hint instead of a blank page.
-      document.getElementById("spinner").style.display = "none";
-      document.getElementById("msg").innerHTML =
-        "No link set yet.<br><small>Edit <code>config.js</code> and put your URL under <code>\"\"</code>.</small>";
+      // Cache-busting query keeps config.js fresh right after you edit it.
+      var s = document.createElement("script");
+      s.src = "./config.js?t=" + Date.now();
+      s.onload = go;
+      s.onerror = go;
+      document.head.appendChild(s);
     })();
   </script>
 </body>
