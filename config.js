@@ -3,27 +3,36 @@
  *  EDIT THIS FILE ONLY.
  * ============================================================
  *
- *  key   -> the short path (the part after /route/)
- *  value -> the long URL people should be sent to
+ *  TWO MODES WORK AT THE SAME TIME:
  *
- *  ""  means the bare link itself, e.g.
- *        https://jaseunda.github.io/.route/
+ *  1) PASSTHROUGH (default) — whatever path comes after /route/
+ *     is appended to the base URL below.
  *
- *  Any other key becomes its own short link, e.g.
- *        "ig"       -> https://jaseunda.github.io/.route/ig
- *        "telegram" -> https://jaseunda.github.io/.route/telegram
+ *        /route/            -> https://notapublicfigureanymore.com
+ *        /route/lmr         -> https://notapublicfigureanymore.com/lmr
+ *        /route/blog/post   -> https://notapublicfigureanymore.com/blog/post
+ *        /route/lmr?x=1     -> https://notapublicfigureanymore.com/lmr?x=1
  *
- *  Rules:
- *   - keys are lowercase, no spaces, no slashes
- *   - values must start with https:// (or http://)
- *   - delete a line to remove that short link
+ *  2) ALIASES (optional) — a fixed key in REDIRECTS wins over
+ *     passthrough, so you can send a short name somewhere else.
+ *
+ *        "ig" -> https://instagram.com/yourname
+ *
+ *  Rules for REDIRECTS keys: lowercase, no leading slash.
+ *  Delete a line to remove an alias.
  */
 window.REDIRECTS = {
-  // The main link — visiting the base URL redirects here.
+  // The base link — visiting /route/ itself redirects here.
   "": "https://notapublicfigureanymore.com",
 
-  // Extra short links (optional, add as many as you want).
-  // "instagram": "https://instagram.com/yourname",
-  // "youtube":   "https://youtube.com/@yourname",
-  // "discord":   "https://discord.gg/invitecode",
+  // Optional aliases (these override passthrough for the same name).
+  // "ig": "https://instagram.com/yourname",
+  // "yt": "https://youtube.com/@yourname",
 };
+
+/*
+ * Unknown paths get appended to this URL.
+ * Set to "" (empty string) to disable passthrough and show
+ * "Link not found" for unknown names instead.
+ */
+window.PASSTHROUGH = "https://notapublicfigureanymore.com";

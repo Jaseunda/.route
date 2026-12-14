@@ -36,29 +36,55 @@
 
   <script>
     (function () {
-      var segs = location.pathname.split("/").filter(Boolean).map(function (s) {
-        try { return decodeURIComponent(s); } catch (e) { return s; }
-      });
-      var code = (segs.length ? segs[segs.length - 1] : "").toLowerCase();
-
-      // config.js lives at the site root. A couple of guesses find it whether
-      // this is a project page (/route/x) or a user page (/x).
+      var segs = location.pathname.split("/").filter(Boolean);
       var stamp = "?t=" + Date.now();
+
+      // config.js lives at the site root. These guesses cover both a project
+      // page (/route/x) and a user page (/x).
       var candidates = ["config.js" + stamp];
       if (segs.length) candidates.push("/" + segs[0] + "/config.js" + stamp);
       candidates.push("/config.js" + stamp);
 
-      function lookup(map) {
-        if (!map) return null;
-        if (Object.prototype.hasOwnProperty.call(map, code)) return map[code];
-        for (var k in map) {
-          if (String(k).toLowerCase() === code) return map[k];
+      var configPath = null; // e.g. "/route/"
+
+      // The part of the URL after the site root, still percent-encoded.
+      function rawRelative() {
+        var p = location.pathname;
+        if (configPath && configPath !== "/" && p.indexOf(configPath) === 0) {
+          p = p.slice(configPath.length);
         }
-        return null;
+        return p.replace(/^\/+/, "");
+      }
+
+      function showMissing(text) {
+        document.getElementById("spinner").style.display = "none";
+        document.getElementById("title").style.display = "block";
+        document.getElementById("msg").innerHTML = text;
       }
 
       function finish() {
-        var url = lookup(window.REDIRECTS);
+        var rel = rawRelative();
+        var clean = rel.replace(/\/+$/, "");
+        var decoded = clean;
+        try { decoded = decodeURIComponent(clean); } catch (e) {}
+
+        var map = window.REDIRECTS || {};
+        var url = null;
+
+        if (clean === "") {
+          url = map[""];
+        } else if (Object.prototype.hasOwnProperty.call(map, decoded)) {
+          url = map[decoded];
+        } else {
+          for (var k in map) {
+            if (String(k).toLowerCase() === decoded.toLowerCase()) { url = map[k]; break; }
+          }
+        }
+
+        if (!url && window.PASSTHROUGH) {
+          url = String(window.PASSTHROUGH).replace(/\/+$/, "") +
+                "/" + clean + location.search + location.hash;
+        }
 
         if (url && /^https?:\/\//i.test(url) && url.indexOf("example.com") === -1) {
           var link = document.getElementById("manual-link");
@@ -72,18 +98,22 @@
           return;
         }
 
-        document.getElementById("spinner").style.display = "none";
-        document.getElementById("title").style.display = "block";
-        document.getElementById("msg").innerHTML =
-          "No short link called <code>" + code.replace(/[<>&]/g, "") + "</code>.<br>" +
-          "<small>Add it to <code>config.js</code> in the repo.</small>";
+        showMissing(
+          (clean ? "No short link called <code>" + clean.replace(/[<>&]/g, "") + "</code>."
+                 : "No main link set.") +
+          "<br><small>Edit <code>config.js</code> in the repo.</small>"
+        );
       }
 
       (function load(i) {
         if (i >= candidates.length) { finish(); return; }
+        var abs = new URL(candidates[i], location.href).href;
         var s = document.createElement("script");
-        s.src = candidates[i];
-        s.onload = finish;
+        s.src = abs;
+        s.onload = function () {
+          configPath = new URL(abs).pathname.replace(/config\.js$/, "");
+          finish();
+        };
         s.onerror = function () { load(i + 1); };
         document.head.appendChild(s);
       })(0);

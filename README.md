@@ -2,33 +2,46 @@
 
 Tiny static redirect page. One file to edit: **`config.js`**.
 
+## How it behaves
+
+The path after `/route/` is appended to your base URL:
+
 | Visit | Goes to |
 | --- | --- |
-| `https://jaseunda.github.io/.route/` | `REDIRECTS[""]` |
-| `https://jaseunda.github.io/.route/ig` | `REDIRECTS["ig"]` |
-| `https://jaseunda.github.io/.route/yt` | `REDIRECTS["yt"]` |
+| `https://jaseunda.github.io/.route/` | `https://notapublicfigureanymore.com` |
+| `https://jaseunda.github.io/.route/lmr` | `https://notapublicfigureanymore.com/lmr` |
+| `https://jaseunda.github.io/.route/blog/hello` | `https://notapublicfigureanymore.com/blog/hello` |
+| `https://jaseunda.github.io/.route/lmr?x=1#top` | `https://notapublicfigureanymore.com/lmr?x=1#top` |
 
-## Add or change a link
+Query strings and `#anchors` are carried over too.
 
-1. Open `config.js` on GitHub → pencil icon.
-2. Add a line for each short link:
+## Send one name somewhere else (optional)
+
+Add an alias in `config.js` — it wins over passthrough:
 
 ```js
 window.REDIRECTS = {
-  "": "https://example.com/my-long-url",
+  "": "https://notapublicfigureanymore.com",
   "ig": "https://instagram.com/yourname",
-  "yt": "https://youtube.com/@yourname",
 };
 ```
 
-3. Commit. GitHub Pages redeploys in ~30 seconds.
+Now `/route/ig` opens Instagram instead of `notapublicfigureanymore.com/ig`.
 
-## Setup (one time)
+## Turn passthrough off
 
-Settings → **Pages** → Source: **Deploy from a branch** → Branch: `main` / `(root)` → Save.
+Set `window.PASSTHROUGH = "";` in `config.js`. Unknown names then show a
+"Link not found" card instead of being appended to the base URL.
+
+## Setup (already done)
+
+Settings → **Pages** → Deploy from a branch → `main` → `/` (root).
 
 ## Notes
 
-- The short URL is the GitHub Pages address (`jaseunda.github.io/.route/...`). A `github.com/Jaseunda/.route` repo page can't redirect — GitHub owns that domain.
-- Unknown paths are handled by `404.html`, which looks the name up in `config.js` and redirects. GitHub serves it with a 404 status before the redirect happens; browsers still follow it fine.
-- Want the same short link on your own domain? Add a custom domain under Pages settings (e.g. `go.yourdomain.com`).
+- Unknown paths are served by `404.html` (GitHub Pages returns a 404 status,
+  then the page redirects). Browsers follow it fine; link previews in chat apps
+  may not.
+- `config.js` is loaded with a cache-busting query, so edits go live
+  immediately after the Pages build (~30s) without stale-cache surprises.
+- Custom domain (e.g. `go.yourdomain.com`) is available under Pages settings.
