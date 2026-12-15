@@ -26,6 +26,8 @@ window.REDIRECTS = {
   "": "https://notapublicfigureanymore.com",
 
   // Optional aliases (these override passthrough for the same name).
+  "localmodels": "https://notapublicfigureanymore.com/lmr",
+  "learningmachine": "https://notapublicfigureanymore.com/lmr",
   // "ig": "https://instagram.com/yourname",
   // "yt": "https://youtube.com/@yourname",
 };
