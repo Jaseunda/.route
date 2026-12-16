@@ -8,23 +8,14 @@
  *  healthy domain (200 OK on HEALTH_PATH) wins; if it is down
  *  or unreachable, traffic automatically falls back to the next.
  *
- *  TWO MODES WORK AT THE SAME TIME:
- *
- *  1) PASSTHROUGH (default) — whatever path comes after /.route/
- *     is appended to the active healthy domain:
- *
- *        /.route/            -> https://sodafries.cv/
- *        /.route/lmr         -> https://sodafries.cv/lmr
- *        /.route/lmr?x=1#top -> https://sodafries.cv/lmr?x=1#top
- *        (falls back to https://notapublicfigureanymore.com/... if unavailable)
- *
- *  2) ALIASES (optional) — a fixed key in REDIRECTS wins over
- *     passthrough:
- *       - Relative path ("/lmr") uses the active healthy domain.
- *       - Full URL ("https://...") redirects directly.
+ *  TARGET SYNTAX IN REDIRECTS:
+ *    - "/path"         -> https://<activeDomain>/path
+ *    - "@sub/path"     -> https://<sub>.<activeDomain>/path
+ *                         (e.g. "@aras/donate" -> https://aras.sodafries.cv/donate,
+ *                          fallback https://aras.notapublicfigureanymore.com/donate)
+ *    - "https://..."   -> direct external redirect
  *
  *  Rules for REDIRECTS keys: lowercase, no leading slash.
- *  Delete a line to remove an alias.
  */
 window.DOMAINS = [
   "https://sodafries.cv",
@@ -39,11 +30,41 @@ window.REDIRECTS = {
   // Base link — visiting /.route/ itself goes to the active healthy domain root.
   "": "/",
 
-  // Optional aliases (relative paths automatically follow primary/fallback failover).
+  // ARAS / ARAS Light routes (all follow sodafries.cv -> notapublicfigureanymore.com failover)
+  "aras": "@aras/",
+  "aras-light": "@aras/",
+  "donate": "@aras/donate",
+  "aras-donate": "@aras/donate",
+  "eula": "@aras/EULA",
+  "aras-eula": "@aras/EULA",
+  "support": "@aras/support",
+  "oom": "@aras/support/oom",
+
+  // LMR aliases
   "localmodels": "/lmr",
   "learningmachine": "/lmr",
-  // "ig": "https://instagram.com/yourname",
-  // "yt": "https://youtube.com/@yourname",
+
+  // Ecosystem subdomains
+  "spaces": "@spaces/",
+  "arr": "@arr/",
+  "labs": "@labs/",
+  "dl": "@dl/",
+  "cloud": "@cloud/",
+};
+
+/*
+ * Subpath prefixes that route to a subdomain automatically:
+ * e.g. /.route/aras/donate -> https://aras.<activeDomain>/donate
+ *      /.route/support/oom -> https://aras.<activeDomain>/support/oom
+ */
+window.SUBDOMAIN_PREFIXES = {
+  "aras": "aras",
+  "support": { sub: "aras", keepPrefix: true },
+  "spaces": "spaces",
+  "arr": "arr",
+  "labs": "labs",
+  "dl": "dl",
+  "cloud": "cloud",
 };
 
 /*

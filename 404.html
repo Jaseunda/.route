@@ -68,6 +68,19 @@
         return [];
       }
 
+      function buildUrl(domainOrigin, sub, path) {
+        var base = domainOrigin;
+        if (sub) {
+          try {
+            var u = new URL(domainOrigin);
+            base = u.protocol + "//" + sub + "." + u.host;
+          } catch (e) {}
+        }
+        var p = path || "/";
+        if (p.charAt(0) !== "/") p = "/" + p;
+        return base + p + location.search + location.hash;
+      }
+
       function probe(domain, healthPath, timeoutMs) {
         return new Promise(function (resolve) {
           var settled = false;
@@ -160,12 +173,39 @@
 
         var domains = getDomains();
 
-        // Relative path alias (e.g. "/lmr") -> route to active healthy domain
-        if (typeof target === "string" && target.charAt(0) === "/" && domains.length) {
+        // Subdomain alias syntax: "@aras/donate" -> https://aras.<activeDomain>/donate
+        if (typeof target === "string" && target.charAt(0) === "@" && domains.length) {
+          var slashIdx = target.indexOf("/");
+          var sub = slashIdx === -1 ? target.slice(1) : target.slice(1, slashIdx);
+          var subPath = slashIdx === -1 ? "/" : target.slice(slashIdx);
           resolveHealthyDomain(domains).then(function (domain) {
-            navigate(domain + target + location.search + location.hash);
+            navigate(buildUrl(domain, sub, subPath));
           });
           return;
+        }
+
+        // Relative path alias (e.g. "/lmr") -> https://<activeDomain>/lmr
+        if (typeof target === "string" && target.charAt(0) === "/" && domains.length) {
+          resolveHealthyDomain(domains).then(function (domain) {
+            navigate(buildUrl(domain, "", target));
+          });
+          return;
+        }
+
+        // Subdomain prefix routing: e.g. "aras/donate" or "support/oom"
+        if (!target && clean && domains.length && window.SUBDOMAIN_PREFIXES) {
+          var firstSlash = clean.indexOf("/");
+          var head = (firstSlash === -1 ? clean : clean.slice(0, firstSlash)).toLowerCase();
+          var rest = firstSlash === -1 ? "/" : clean.slice(firstSlash);
+          var rule = window.SUBDOMAIN_PREFIXES[head];
+          if (rule) {
+            var ruleSub = typeof rule === "string" ? rule : rule.sub;
+            var rulePath = (typeof rule === "object" && rule.keepPrefix) ? "/" + clean : rest;
+            resolveHealthyDomain(domains).then(function (domain) {
+              navigate(buildUrl(domain, ruleSub, rulePath));
+            });
+            return;
+          }
         }
 
         // Passthrough mode
@@ -178,7 +218,7 @@
           }
           if (domains.length) {
             resolveHealthyDomain(domains).then(function (domain) {
-              navigate(domain + "/" + clean + location.search + location.hash);
+              navigate(buildUrl(domain, "", "/" + clean));
             });
             return;
           }
