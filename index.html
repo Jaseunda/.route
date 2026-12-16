@@ -12,7 +12,7 @@
       font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
       background: #0b0d10; color: #e6e8eb;
     }
-    .box { text-align: center; padding: 24px; }
+    .box { text-align: center; padding: 24px; max-width: 440px; }
     .spinner {
       width: 22px; height: 22px; margin: 0 auto 18px;
       border: 2px solid #2a2f36; border-top-color: #e6e8eb; border-radius: 50%;
@@ -34,29 +34,105 @@
 
   <script>
     (function () {
+      function getDomains() {
+        if (Array.isArray(window.DOMAINS) && window.DOMAINS.length) {
+          return window.DOMAINS.map(function (d) {
+            return String(d).replace(/\/+$/, "");
+          }).filter(function (d) {
+            return /^https?:\/\//i.test(d);
+          });
+        }
+        var fallback = (window.REDIRECTS && window.REDIRECTS[""]) || window.PASSTHROUGH;
+        if (typeof fallback === "string" && /^https?:\/\//i.test(fallback)) {
+          return [fallback.replace(/\/+$/, "")];
+        }
+        return [];
+      }
+
+      function probe(domain, healthPath, timeoutMs) {
+        return new Promise(function (resolve) {
+          var settled = false;
+          var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          var timer = setTimeout(function () {
+            if (settled) return;
+            settled = true;
+            if (ctrl) try { ctrl.abort(); } catch (e) {}
+            resolve(false);
+          }, timeoutMs);
+
+          var probeUrl = domain + healthPath + (healthPath.indexOf("?") === -1 ? "?" : "&") + "_=" + Date.now();
+          fetch(probeUrl, {
+            method: "GET",
+            mode: "cors",
+            cache: "no-store",
+            signal: ctrl ? ctrl.signal : undefined,
+          })
+            .then(function (res) {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              resolve(Boolean(res && res.ok));
+            })
+            .catch(function () {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              resolve(false);
+            });
+        });
+      }
+
+      function resolveHealthyDomain(domains) {
+        if (domains.length <= 1) return Promise.resolve(domains[0] || "");
+        var healthPath = typeof window.HEALTH_PATH === "string" && window.HEALTH_PATH
+          ? window.HEALTH_PATH
+          : "/api/health";
+        var timeoutMs = Number(window.HEALTH_TIMEOUT_MS) || 2000;
+
+        function tryAt(i) {
+          if (i >= domains.length - 1) return Promise.resolve(domains[domains.length - 1]);
+          return probe(domains[i], healthPath, timeoutMs).then(function (ok) {
+            return ok ? domains[i] : tryAt(i + 1);
+          });
+        }
+        return tryAt(0);
+      }
+
+      function navigate(url) {
+        var link = document.getElementById("manual-link");
+        if (link) link.href = url;
+        setTimeout(function () {
+          var m = document.getElementById("manual");
+          if (m) m.style.display = "block";
+        }, 1200);
+        window.location.replace(url);
+      }
+
       function go() {
         var map = window.REDIRECTS || {};
-        var url = map[""];
+        var baseTarget = Object.prototype.hasOwnProperty.call(map, "") ? map[""] : "/";
 
-        if (url && /^https?:\/\//i.test(url) && url.indexOf("example.com") === -1) {
-          // Fallback link, for apps that block automatic navigation.
-          var link = document.getElementById("manual-link");
-          if (link) link.href = url;
-          setTimeout(function () {
-            var m = document.getElementById("manual");
-            if (m) m.style.display = "block";
-          }, 1200);
-
-          window.location.replace(url);
+        if (typeof baseTarget === "string" && /^https?:\/\//i.test(baseTarget) && baseTarget.indexOf("example.com") === -1) {
+          navigate(baseTarget + location.search + location.hash);
           return;
         }
 
-        document.getElementById("spinner").style.display = "none";
-        document.getElementById("msg").innerHTML =
-          "No link set yet.<br><small>Edit <code>config.js</code> and put your URL under <code>\"\"</code>.</small>";
+        var domains = getDomains();
+        if (!domains.length) {
+          document.getElementById("spinner").style.display = "none";
+          document.getElementById("msg").innerHTML =
+            "No link set yet.<br><small>Edit <code>config.js</code> and configure <code>DOMAINS</code>.</small>";
+          return;
+        }
+
+        var relPath = typeof baseTarget === "string" && baseTarget ? baseTarget : "/";
+        if (relPath.charAt(0) !== "/") relPath = "/" + relPath;
+
+        resolveHealthyDomain(domains).then(function (domain) {
+          navigate(domain + relPath + location.search + location.hash);
+        });
       }
 
-      // Cache-busting query keeps config.js fresh right after you edit it.
       var s = document.createElement("script");
       s.src = "./config.js?t=" + Date.now();
       s.onload = go;

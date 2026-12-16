@@ -19,6 +19,7 @@
       animation: spin .7s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
+    a { color: #7ab7ff; }
     code { background: #171b21; border-radius: 4px; padding: 1px 5px; }
     p { margin: 0; color: #9aa4b1; }
     h1 { font-size: 18px; margin: 0 0 8px; }
@@ -39,15 +40,12 @@
       var segs = location.pathname.split("/").filter(Boolean);
       var stamp = "?t=" + Date.now();
 
-      // config.js lives at the site root. These guesses cover both a project
-      // page (/route/x) and a user page (/x).
       var candidates = ["config.js" + stamp];
       if (segs.length) candidates.push("/" + segs[0] + "/config.js" + stamp);
       candidates.push("/config.js" + stamp);
 
-      var configPath = null; // e.g. "/route/"
+      var configPath = null;
 
-      // The part of the URL after the site root, still percent-encoded.
       function rawRelative() {
         var p = location.pathname;
         if (configPath && configPath !== "/" && p.indexOf(configPath) === 0) {
@@ -56,10 +54,83 @@
         return p.replace(/^\/+/, "");
       }
 
+      function getDomains() {
+        if (Array.isArray(window.DOMAINS) && window.DOMAINS.length) {
+          return window.DOMAINS.map(function (d) {
+            return String(d).replace(/\/+$/, "");
+          }).filter(function (d) {
+            return /^https?:\/\//i.test(d);
+          });
+        }
+        if (typeof window.PASSTHROUGH === "string" && /^https?:\/\//i.test(window.PASSTHROUGH)) {
+          return [window.PASSTHROUGH.replace(/\/+$/, "")];
+        }
+        return [];
+      }
+
+      function probe(domain, healthPath, timeoutMs) {
+        return new Promise(function (resolve) {
+          var settled = false;
+          var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+          var timer = setTimeout(function () {
+            if (settled) return;
+            settled = true;
+            if (ctrl) try { ctrl.abort(); } catch (e) {}
+            resolve(false);
+          }, timeoutMs);
+
+          var probeUrl = domain + healthPath + (healthPath.indexOf("?") === -1 ? "?" : "&") + "_=" + Date.now();
+          fetch(probeUrl, {
+            method: "GET",
+            mode: "cors",
+            cache: "no-store",
+            signal: ctrl ? ctrl.signal : undefined,
+          })
+            .then(function (res) {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              resolve(Boolean(res && res.ok));
+            })
+            .catch(function () {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              resolve(false);
+            });
+        });
+      }
+
+      function resolveHealthyDomain(domains) {
+        if (domains.length <= 1) return Promise.resolve(domains[0] || "");
+        var healthPath = typeof window.HEALTH_PATH === "string" && window.HEALTH_PATH
+          ? window.HEALTH_PATH
+          : "/api/health";
+        var timeoutMs = Number(window.HEALTH_TIMEOUT_MS) || 2000;
+
+        function tryAt(i) {
+          if (i >= domains.length - 1) return Promise.resolve(domains[domains.length - 1]);
+          return probe(domains[i], healthPath, timeoutMs).then(function (ok) {
+            return ok ? domains[i] : tryAt(i + 1);
+          });
+        }
+        return tryAt(0);
+      }
+
       function showMissing(text) {
         document.getElementById("spinner").style.display = "none";
         document.getElementById("title").style.display = "block";
         document.getElementById("msg").innerHTML = text;
+      }
+
+      function navigate(url) {
+        var link = document.getElementById("manual-link");
+        if (link) link.href = url;
+        setTimeout(function () {
+          var m = document.getElementById("manual");
+          if (m) m.style.display = "block";
+        }, 1200);
+        window.location.replace(url);
       }
 
       function finish() {
@@ -69,33 +140,48 @@
         try { decoded = decodeURIComponent(clean); } catch (e) {}
 
         var map = window.REDIRECTS || {};
-        var url = null;
+        var target = null;
 
         if (clean === "") {
-          url = map[""];
+          target = Object.prototype.hasOwnProperty.call(map, "") ? map[""] : "/";
         } else if (Object.prototype.hasOwnProperty.call(map, decoded)) {
-          url = map[decoded];
+          target = map[decoded];
         } else {
           for (var k in map) {
-            if (String(k).toLowerCase() === decoded.toLowerCase()) { url = map[k]; break; }
+            if (String(k).toLowerCase() === decoded.toLowerCase()) { target = map[k]; break; }
           }
         }
 
-        if (!url && window.PASSTHROUGH) {
-          url = String(window.PASSTHROUGH).replace(/\/+$/, "") +
-                "/" + clean + location.search + location.hash;
+        // External full URL alias
+        if (typeof target === "string" && /^https?:\/\//i.test(target) && target.indexOf("example.com") === -1) {
+          navigate(target + location.search + location.hash);
+          return;
         }
 
-        if (url && /^https?:\/\//i.test(url) && url.indexOf("example.com") === -1) {
-          var link = document.getElementById("manual-link");
-          if (link) link.href = url;
-          setTimeout(function () {
-            var m = document.getElementById("manual");
-            if (m) m.style.display = "block";
-          }, 1200);
+        var domains = getDomains();
 
-          window.location.replace(url);
+        // Relative path alias (e.g. "/lmr") -> route to active healthy domain
+        if (typeof target === "string" && target.charAt(0) === "/" && domains.length) {
+          resolveHealthyDomain(domains).then(function (domain) {
+            navigate(domain + target + location.search + location.hash);
+          });
           return;
+        }
+
+        // Passthrough mode
+        if (!target && window.PASSTHROUGH) {
+          if (typeof window.PASSTHROUGH === "string" && /^https?:\/\//i.test(window.PASSTHROUGH)) {
+            navigate(
+              window.PASSTHROUGH.replace(/\/+$/, "") + "/" + clean + location.search + location.hash
+            );
+            return;
+          }
+          if (domains.length) {
+            resolveHealthyDomain(domains).then(function (domain) {
+              navigate(domain + "/" + clean + location.search + location.hash);
+            });
+            return;
+          }
         }
 
         showMissing(
